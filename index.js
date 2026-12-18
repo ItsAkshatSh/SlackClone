@@ -159,13 +159,7 @@ app.event("member_joined_channel", async ({ event, client, context}) => {
     }
 });
 
-const http = require("http");
-http
-  .createServer((req, res) => {
-    res.writeHead(200);
-    res.end("ok");
-  })
-  .listen(process.env.PORT || 3000);
+
 
 (async () => {
     await app.start(process.env.PORT || 3000);
