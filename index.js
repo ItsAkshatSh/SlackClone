@@ -9,9 +9,45 @@ const ME = {
         { name: "Glyph", url: "https://github.com/ItsAkshatSh/Glyph", desc: "Glyph is a NFC PCB card but with an e-ink screen and 3 Cherry MX switches, it includes a Seeed Studio XIAO nRF52840 which runs on a 200 mAH battery!"},
         { name: "Doom's Deck", url: "https://github.com/ItsAkshatSh/DoomsDeck", desc: "Made for Day 3 of Advent of code. Cyberdeck but DOOM themed. yo what's with me and doom"},
         { name: "BatHunt", url: "https://github.com/ItsAkshatSh/BatHunt", desc: "A cave-themed remake of Duck Hunt where you hunt bats instead of ducks! A submission to Hack Club Ember"},
-        { name:"Personal Website", url: "https://github.com/ItsAkshatSh/Akshaaaat.xyz", desc: "My personal website"}
+        { name:"Personal Website", url: "https://github.com/ItsAkshatSh/Akshat-SSH", desc: "My personal website"}
     ]
 };
+
+const GITHUB_USER = "ItsAkshatSh";
+
+const OVERRIDES = {
+  // Glyph: { desc: "NFC e-ink card", image: "https://raw.githubusercontent.com/ItsAkshatSh/Glyph/main/preview.png" },
+};
+
+const thumbFor = url => {
+  const m = url.match(/github\.com\/([^/]+\/[^/#?]+)/);
+  return m
+    ? `https://opengraph.githubassets.com/1/${m[1]}`
+    : `https://image.thum.io/get/width/1200/crop/700/${url}`;
+};
+
+async function getProjects() {
+  try {
+    const headers = process.env.GITHUB_TOKEN
+      ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
+      : {};
+    const res = await fetch(
+      `https://api.github.com/users/${GITHUB_USER}/repos?sort=pushed&per_page=10`,
+      { headers }
+    );
+    if (!res.ok) throw new Error(`GitHub returned ${res.status}`);
+    const repos = (await res.json()).filter(r => !r.fork).slice(0, 4);
+    return repos.map(r => ({
+      name: r.name,
+      url: r.html_url,
+      desc: OVERRIDES[r.name]?.desc || r.description || "No description",
+      image: OVERRIDES[r.name]?.image,
+    }));
+  } catch (err) {
+    console.error("GitHub fetch failed, using fallback:", err.message);
+    return ME.projects;
+  }
+}
 
 const app = new App({
     token: process.env.SLACK_BOT_TOKEN,
@@ -24,10 +60,29 @@ app.command("/akshats-website", async ({ack, respond}) => {
     await respond(`Check out my website: ${ME.website}`);
 });
 
-app.command("/akshats-projects", async ({ack, respond}) => {
-    await ack();
-    let projectsList = ME.projects.map(project => `*${project.name}*: ${project.desc} - <${project.url}|Link>`).join("\n");
-    await respond(`Here are some of my projects:\n${projectsList}`);
+app.command("/akshats-projects", async ({ ack, respond }) => {
+  await ack();
+  const projects = await getProjects();
+
+  const blocks = [
+    { type: "header", text: { type: "plain_text", text: "My latest projects" } },
+  ];
+  for (const p of projects.slice(0, 8)) {
+    blocks.push(
+      {
+        type: "section",
+        text: { type: "mrkdwn", text: `*${p.name}*\n${p.desc}\n<${p.url}|View project>` },
+      },
+      {
+        type: "image",
+        image_url: p.image || thumbFor(p.url),
+        alt_text: p.name,
+      },
+      { type: "divider" }
+    );
+  }
+
+  await respond({ response_type: "in_channel", text: "My latest projects", blocks });
 });
 
 const day = (date) => date.toISOString().slice(0, 10);
