@@ -4,8 +4,7 @@
 
 A Slack bot that acts as a clone of me.
 
-![Anchor](https://img.shields.io/badge/Running%20on-Anchor-07162A)
-![UptimeRobot](https://img.shields.io/badge/Watched%20by-UptimeRobot-3BD671)
+![Nest](https://img.shields.io/badge/Running%20on-Nest-07162A)
 ![Node.js](https://img.shields.io/badge/Made%20with-Node.js-FFD700?logo=nodedotjs&logoColor=white)
 
 Built for **Hack Club Advent Day 4**. The bot lives in my personal channel, **#daily-shenanigans-with-akshat**.
@@ -34,8 +33,7 @@ It also replies when you @mention it.
 - Built with Node.js and uses the Slack Bolt SDK, connected through Socket Mode
 - Stats come from the Hackatime API using an OAuth access token. It calls the `hours`, `streak` and `projects` endpoints
 - The projects come from the GitHub API using a fine-grained, read-only token for public repos.
-- The bot runs on Anchor. Free instances go to sleep after 15 minutes without traffic, so I use UptimeRobot to ping a small health endpoint and keep it online all the time
-
+- The bot runs on hackclub's Nest.
 
 
 <div align="left">
