@@ -34,4 +34,55 @@ app.command("/akshats-hackatime", async ({ack, respond}) => {
     await ack();
     const headers = { Authorization: `Bearer ${process.env.HACKATIME_ACCESS_TOKEN}` };
     const base = "https://hackatime.com/api/v1/authenticated/";
+
+    try {
+        const end = new Date();
+        const start = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const [hoursRes, streakRes, projRes] = await Promise.all([
+            fetch(`${base}hours?start_date=${day(start)}&end_date=${day(end)}`, { headers }),
+            fetch(`${base}streak`, { headers }),
+            fetch(`${base}projects`, { headers })
+        ]);
+
+        if (!hoursRes.ok) throw new Error(`Failed to fetch hours: ${hoursRes.statusText}`);
+
+        const hours = await hoursRes.json();
+        const streak = streakRes.ok ? await streakRes.json() : null;
+        const projData = projRes.ok ? await projRes.json() : null;
+
+        const skip = new Set(["Downloads", "d:"]);
+        const projects = (projData?.projects.filter(p => !skip.has(p.name)) || []).map(p => `*${p.name}*: ${p.hours} hours`).join("\n");
+
+        await respond(`In the past week, I've logged *${hours.hours} hours* on Hackatime.\nCurrent streak: *${streak?.streak || 0} days*\nProjects:\n${projects}`);
+    } catch(error) {
+        console.error("Error fetching Hackatime data:", error);
+        await respond("Sorry, I couldn't fetch your Hackatime data at the moment.");
+    }
 });
+
+
+app.event("app_mention", async ({ event, say }) => {
+    await say({
+        text: `Hello <@${event.user}>! I'm Akshat's bot. You can ask me about his website, projects, or Hackatime stats!(/akshats-website, /akshats-projects, /akshats-hackatime)`,
+        thread_ts: event.ts
+    });
+});
+
+app.event("member_joined_channel", async ({ event, client, context}) => {
+    if (event.channel === process.env.WELCOME_CHANNEL) {
+        try {
+            await client.chat.postMessage({
+                channel: event.channel,
+                text: `Welcome to the channel, <@${event.user}>! I'm Akshat's bot. You can ask me about his website, projects, or Hackatime stats!(/akshats-website, /akshats-projects, /akshats-hackatime)`
+            });
+        } catch (error) {
+            console.error("Error sending welcome message:", error);
+        }
+
+    }
+});
+
+(async () => {
+    await app.start(process.env.PORT || 3000);
+    console.log("bot is running!");
+})();
