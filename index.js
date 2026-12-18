@@ -30,10 +30,12 @@ app.command("/akshats-projects", async ({ack, respond}) => {
     await respond(`Here are some of my projects:\n${projectsList}`);
 });
 
-app.command("/akshats-hackatime", async ({ack, respond}) => {
+const day = (date) => date.toISOString().slice(0, 10);
+
+app.command("/akshats-hackatime", async ({ ack, respond }) => {
     await ack();
     const headers = { Authorization: `Bearer ${process.env.HACKATIME_ACCESS_TOKEN}` };
-    const base = "https://hackatime.com/api/v1/authenticated/";
+    const base = "https://hackatime.hackclub.com/api/v1/authenticated/";
 
     try {
         const end = new Date();
@@ -46,15 +48,35 @@ app.command("/akshats-hackatime", async ({ack, respond}) => {
 
         if (!hoursRes.ok) throw new Error(`Failed to fetch hours: ${hoursRes.statusText}`);
 
-        const hours = await hoursRes.json();
-        const streak = streakRes.ok ? await streakRes.json() : null;
+        const hoursData = await hoursRes.json();
+        const streakData = streakRes.ok ? await streakRes.json() : null;
         const projData = projRes.ok ? await projRes.json() : null;
 
-        const skip = new Set(["Downloads", "d:"]);
-        const projects = (projData?.projects.filter(p => !skip.has(p.name)) || []).map(p => `*${p.name}*: ${p.hours} hours`).join("\n");
+        const weekSeconds = hoursData?.total_seconds ?? hoursData?.seconds;
+        const weekHours = weekSeconds != null
+            ? (Number(weekSeconds) / 3600).toFixed(1)
+            : (hoursData?.hours ?? 0);
 
-        await respond(`In the past week, I've logged *${hours.hours} hours* on Hackatime.\nCurrent streak: *${streak?.streak || 0} days*\nProjects:\n${projects}`);
-    } catch(error) {
+        const streakDays = streakData?.streak_days ?? streakData?.streak ?? 0;
+
+        const skip = new Set(["Downloads", "d:"]);
+        const topProjects = (projData?.projects || [])
+            .filter((p) => p?.name && !skip.has(p.name))
+            .map((p) => {
+                const sec = p.total_seconds ?? p.seconds ?? (p.hours != null ? Number(p.hours) * 3600 : 0);
+                return { name: p.name, seconds: Number(sec) || 0 };
+            })
+            .sort((a, b) => b.seconds - a.seconds)
+            .slice(0, 5)
+            .map((p) => `*${p.name}*: ${(p.seconds / 3600).toFixed(1)} hours`)
+            .join("\n");
+
+        await respond(
+            `In the past week, I've logged *${weekHours} hours* on Hackatime.\n` +
+            `Current streak: *${streakDays} days*\n` +
+            `Top 5 Projects:\n${topProjects || "No projects found."}`
+        );
+    } catch (error) {
         console.error("Error fetching Hackatime data:", error);
         await respond("Sorry, I couldn't fetch your Hackatime data at the moment.");
     }
@@ -81,6 +103,14 @@ app.event("member_joined_channel", async ({ event, client, context}) => {
 
     }
 });
+
+const http = require("http");
+http
+  .createServer((req, res) => {
+    res.writeHead(200);
+    res.end("ok");
+  })
+  .listen(process.env.PORT || 3000);
 
 (async () => {
     await app.start(process.env.PORT || 3000);
